@@ -38,6 +38,8 @@ jobs:
             --resource-group "${{ vars.AZURE_RESOURCE_GROUP }}" \
             --template-file infra/main.bicep \
             --parameters namePrefix="${{ vars.NAME_PREFIX }}" \
+                         location="${{ vars.AZURE_LOCATION || 'swedencentral' }}" \
+                         staticWebAppLocation="${{ vars.SWA_LOCATION || 'eastus2' }}" \
                          sqlAdminPassword="${{ secrets.SQL_ADMIN_PASSWORD }}" \
                          entraApiAuthority="${{ vars.ENTRA_API_AUTHORITY }}" \
                          entraApiClientId="${{ vars.ENTRA_API_CLIENT_ID }}" \

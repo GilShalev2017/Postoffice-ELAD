@@ -38,17 +38,28 @@ if (-not $spExists) { Invoke-Checked az ad sp create --id $appId --output none }
 # Owner on this resource group only: Bicep must create the Key Vault role assignment.
 Invoke-Checked az role assignment create --assignee $appId --role Owner --scope $rgId --output none
 
-$credential = @{
-    name      = 'github-main'
-    issuer    = 'https://token.actions.githubusercontent.com'
-    subject   = "repo:${GitHubRepo}:ref:refs/heads/main"
-    audiences = @('api://AzureADTokenExchange')
-} | ConvertTo-Json
-$credentialFile = New-TemporaryFile
-Set-Content -Path $credentialFile -Value $credential
-$existing = Invoke-Checked az ad app federated-credential list --id $appId --query "[?name=='github-main'].name" -o tsv
-if (-not $existing) { Invoke-Checked az ad app federated-credential create --id $appId --parameters "@$credentialFile" --output none }
-Remove-Item $credentialFile
+# GitHub sends one of two subject formats for the same repo: the classic one, or (on newer
+# accounts) one that includes the numeric owner and repo ids. Register both.
+$ownerId = Invoke-Checked gh api "repos/$GitHubRepo" --jq '.owner.id'
+$repoId = Invoke-Checked gh api "repos/$GitHubRepo" --jq '.id'
+$owner, $repoName = $GitHubRepo.Split('/')
+$subjects = @{
+    'github-main'     = "repo:${GitHubRepo}:ref:refs/heads/main"
+    'github-main-ids' = "repo:$owner@$ownerId/$repoName@${repoId}:ref:refs/heads/main"
+}
+foreach ($name in $subjects.Keys) {
+    $existing = Invoke-Checked az ad app federated-credential list --id $appId --query "[?name=='$name'].name" -o tsv
+    if ($existing) { continue }
+    $credentialFile = New-TemporaryFile
+    @{
+        name      = $name
+        issuer    = 'https://token.actions.githubusercontent.com'
+        subject   = $subjects[$name]
+        audiences = @('api://AzureADTokenExchange')
+    } | ConvertTo-Json | Set-Content -Path $credentialFile
+    Invoke-Checked az ad app federated-credential create --id $appId --parameters "@$credentialFile" --output none
+    Remove-Item $credentialFile
+}
 
 Write-Host '3/4 GitHub secrets'
 $chars = [char[]]'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789'
