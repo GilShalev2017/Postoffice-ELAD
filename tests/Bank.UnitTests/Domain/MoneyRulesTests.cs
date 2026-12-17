@@ -1,5 +1,5 @@
 using System.Globalization;
-using Bank.Domain.Common;
+using Bank.Api.Domain;
 
 namespace Bank.UnitTests.Domain;
 

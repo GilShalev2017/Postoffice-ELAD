@@ -1,34 +1,30 @@
 using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
-using Bank.Api.Endpoints;
-using Bank.Api.Infrastructure;
-using Bank.Application;
-using Bank.Application.Onboarding;
-using Bank.Application.Transfers;
-using Bank.Infrastructure;
-using Bank.Infrastructure.Audit;
+using Bank.Api.Data;
+using Bank.Api.Services;
+using Bank.Api.Web;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 var config = builder.Configuration;
 
-// Business settings and use cases.
+// ---- Database and services -------------------------------------------------------------
+builder.Services.AddDbContext<BankDbContext>(o => o.UseSqlServer(
+    config.GetConnectionString("Bank") ?? throw new InvalidOperationException("ConnectionStrings:Bank is not set.")));
+
 builder.Services.AddSingleton(config.GetSection(BankOptions.SectionName).Get<BankOptions>() ?? new BankOptions());
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<AuditLog>();
 builder.Services.AddScoped<OnboardingService>();
 builder.Services.AddScoped<TransferService>();
-builder.Services.AddScoped<TransferLimitsService>();
-builder.Services.AddScoped<RecipientLookupService>();
+builder.Services.AddScoped<BankQueries>();
 builder.Services.AddScoped<CurrentCustomer>();
 
-// Request context for the audit log, then EF Core and the adapters.
-builder.Services.AddHttpContextAccessor();
-builder.Services.AddScoped<IRequestContext, HttpRequestContext>();
-builder.Services.AddBankInfrastructure(
-    config.GetConnectionString("Bank") ?? throw new InvalidOperationException("ConnectionStrings:Bank is not set."));
-
-// Authentication: JWTs from the Entra External ID tenant (D2). Everything requires a valid token with an oid.
+// ---- Authentication: JWTs from the Entra External ID tenant (D2) ------------------------
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(o =>
 {
     var authority = config["Auth:Authority"];
@@ -42,6 +38,7 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJw
     o.TokenValidationParameters.NameClaimType = "name";
 });
 
+// Every endpoint needs a valid token with an oid and the API scope, unless marked [AllowAnonymous].
 var requiredScope = config["Auth:Scope"];
 builder.Services.AddAuthorizationBuilder().SetFallbackPolicy(new AuthorizationPolicyBuilder()
     .RequireAuthenticatedUser()
@@ -50,7 +47,7 @@ builder.Services.AddAuthorizationBuilder().SetFallbackPolicy(new AuthorizationPo
         || (ctx.User.FindFirst("scp")?.Value.Split(' ').Contains(requiredScope) ?? false))
     .Build());
 
-// Per-customer rate limits on the sensitive endpoints (D7, E10).
+// ---- Per-customer rate limits on lookup and transfer (D7, E10) --------------------------
 var perMinute = config.GetValue("RateLimits:PerMinute", 10);
 builder.Services.AddRateLimiter(o =>
 {
@@ -63,17 +60,17 @@ builder.Services.AddRateLimiter(o =>
     }
 });
 
-// The SPA's origin only.
+// ---- Web plumbing ------------------------------------------------------------------------
 builder.Services.AddCors(o => o.AddDefaultPolicy(p => p
     .WithOrigins(config.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [])
     .AllowAnyHeader()
     .AllowAnyMethod()));
 
 // Amounts travel as strings ("1500.00"); enums as names (AD4).
-builder.Services.ConfigureHttpJsonOptions(o =>
+builder.Services.AddControllers().AddJsonOptions(o =>
 {
-    o.SerializerOptions.Converters.Add(new MoneyJsonConverter());
-    o.SerializerOptions.Converters.Add(new JsonStringEnumConverter());
+    o.JsonSerializerOptions.Converters.Add(new MoneyJsonConverter());
+    o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter());
 });
 
 builder.Services.AddProblemDetails();
@@ -88,6 +85,7 @@ builder.Services.Configure<ForwardedHeadersOptions>(o =>
     o.KnownProxies.Clear();
 });
 
+// ---- Pipeline ------------------------------------------------------------------------------
 var app = builder.Build();
 
 app.UseForwardedHeaders();
@@ -104,7 +102,7 @@ app.UseRateLimiter();
 
 app.MapOpenApi().AllowAnonymous();
 app.MapHealthChecks("/health").AllowAnonymous();
-app.MapBankEndpoints();
+app.MapControllers();
 
 app.Run();
 

@@ -14,12 +14,11 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Using Include="Xunit" />
+    <ProjectReference Include="..\..\src\Bank.Api\Bank.Api.csproj" />
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\src\Bank.Domain\Bank.Domain.csproj" />
-    <ProjectReference Include="..\..\src\Bank.Application\Bank.Application.csproj" />
+    <Using Include="Xunit" />
   </ItemGroup>
 
 </Project>

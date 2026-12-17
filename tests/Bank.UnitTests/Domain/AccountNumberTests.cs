@@ -1,4 +1,4 @@
-using Bank.Domain.Accounts;
+using Bank.Api.Domain;
 
 namespace Bank.UnitTests.Domain;
 

@@ -1,4 +1,4 @@
-using Bank.Domain.Transfers;
+using Bank.Api.Domain;
 using static Bank.UnitTests.TestData;
 
 namespace Bank.UnitTests.Domain;

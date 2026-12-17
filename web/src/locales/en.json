@@ -1,0 +1,93 @@
+{
+  "app": { "name": "Digital Banking" },
+  "nav": { "accounts": "Accounts", "transfers": "Transfers", "newTransfer": "New transfer", "signOut": "Sign out" },
+  "landing": {
+    "title": "Your accounts, transfers and history in one place",
+    "body": "Sign in or create an account to get started.",
+    "signIn": "Sign in"
+  },
+  "common": {
+    "loading": "Loading…",
+    "error": "Something went wrong. Please try again.",
+    "loadMore": "Load more",
+    "back": "Back",
+    "none": "Nothing to show yet."
+  },
+  "accounts": {
+    "title": "Your accounts",
+    "number": "Account number",
+    "balance": "Balance",
+    "history": "View history",
+    "type": { "Checking": "Checking", "Savings": "Savings", "System": "System" }
+  },
+  "history": {
+    "title": "Transaction history",
+    "from": "From",
+    "to": "To",
+    "direction": "Direction",
+    "all": "All",
+    "in": "Money in",
+    "out": "Money out",
+    "date": "Date",
+    "description": "Description",
+    "amount": "Amount",
+    "balanceAfter": "Balance after"
+  },
+  "transfers": {
+    "title": "Transfers",
+    "status": "Status",
+    "sent": "Sent",
+    "received": "Received",
+    "details": "Transfer details",
+    "from": "From",
+    "to": "To",
+    "reference": "Reference",
+    "created": "Created",
+    "completed": "Completed",
+    "reason": "Reason",
+    "statusValue": { "Completed": "Completed", "Rejected": "Rejected", "Pending": "Pending" }
+  },
+  "newTransfer": {
+    "title": "New transfer",
+    "from": "From account",
+    "toOwn": "Or choose one of your accounts",
+    "toNumber": "Recipient account number",
+    "amount": "Amount",
+    "reference": "Reference (optional)",
+    "remaining": "Remaining today for payments to others: {{amount}}",
+    "continue": "Continue",
+    "checkRecipient": "Checking recipient…",
+    "confirmTitle": "Confirm transfer",
+    "recipient": "Recipient",
+    "send": "Send money",
+    "sending": "Sending…",
+    "edit": "Edit",
+    "currencyMismatch": "This account uses {{currency}}. Transfers must be in the same currency.",
+    "recipientNotFound": "We couldn't find an eligible account with that number.",
+    "doneCompleted": "Transfer completed.",
+    "doneRejected": "Transfer rejected: {{reason}}",
+    "viewDetails": "View details",
+    "another": "Make another transfer"
+  },
+  "rejection": {
+    "RECIPIENT_NOT_FOUND": "The recipient account was not found.",
+    "SAME_ACCOUNT": "You can't transfer to the same account.",
+    "ACCOUNT_NOT_ACTIVE": "One of the accounts is not active.",
+    "CURRENCY_MISMATCH": "The accounts use different currencies.",
+    "PER_TRANSFER_LIMIT_EXCEEDED": "The amount is above the limit for a single transfer.",
+    "DAILY_LIMIT_EXCEEDED": "This would exceed today's limit for payments to others.",
+    "INSUFFICIENT_FUNDS": "There isn't enough money in the account."
+  },
+  "validation": {
+    "sourceRequired": "Choose an account to send from.",
+    "accountNumber": "Enter a valid 10-digit account number.",
+    "amountFormat": "Enter an amount like 150 or 150.50.",
+    "amountPositive": "The amount must be more than 0.",
+    "referenceLength": "Use at most 140 characters."
+  },
+  "idle": {
+    "title": "Are you still there?",
+    "body": "For your security, you'll be signed out in one minute.",
+    "stay": "Stay signed in"
+  }
+}

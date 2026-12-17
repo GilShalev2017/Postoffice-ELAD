@@ -1,14 +1,17 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
 
-  <!-- TargetFramework comes from Directory.Build.props (net10.0). -->
+  <!-- TargetFramework comes from Directory.Build.props (net10.0).
+       EF Core is pinned to the 10.x line: EF Core 11 needs .NET 11. -->
   <ItemGroup>
+    <!-- Security pin: overrides a vulnerable transitive version (NU1903, GHSA-jhxf-6qff-p2jg). -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.*" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.*" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.*" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <ProjectReference Include="..\Bank.Application\Bank.Application.csproj" />
-    <ProjectReference Include="..\Bank.Infrastructure\Bank.Infrastructure.csproj" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.*" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.*">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
   </ItemGroup>
 
 </Project>

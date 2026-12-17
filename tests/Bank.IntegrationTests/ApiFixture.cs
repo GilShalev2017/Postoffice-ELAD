@@ -1,4 +1,4 @@
-using Bank.Infrastructure.Persistence;
+using Bank.Api.Data;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;

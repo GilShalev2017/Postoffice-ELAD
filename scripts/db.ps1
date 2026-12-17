@@ -1,5 +1,6 @@
 # Starts local SQL Server in Docker, creates the first migration if needed, and applies it.
-# Safe to re-run.
+# Safe to re-run. Use -Reset to drop the local database first (e.g. after migrations were recreated).
+param([switch]$Reset)
 $ErrorActionPreference = 'Stop'
 Set-Location (Split-Path $PSScriptRoot -Parent)
 
@@ -19,19 +20,25 @@ for ($i = 0; $i -lt 60; $i++) {
 if ($status -ne 'healthy') { throw "SQL Server did not become healthy (status: $status)." }
 
 Write-Host '2/4 Installing the EF Core tool (10.x) in a local tool manifest...'
-if (-not (Test-Path '.config/dotnet-tools.json')) { Invoke-Checked dotnet new tool-manifest }
-if (-not (Select-String -Path '.config/dotnet-tools.json' -Pattern 'dotnet-ef' -Quiet)) {
+# Newer SDKs put the manifest at the repo root, older ones in .config/.
+$manifest = @('dotnet-tools.json', '.config/dotnet-tools.json') | Where-Object { Test-Path $_ } | Select-Object -First 1
+if (-not $manifest) {
+    Invoke-Checked dotnet new tool-manifest
+    $manifest = @('dotnet-tools.json', '.config/dotnet-tools.json') | Where-Object { Test-Path $_ } | Select-Object -First 1
+}
+if (-not (Select-String -Path $manifest -Pattern 'dotnet-ef' -Quiet)) {
     Invoke-Checked dotnet tool install dotnet-ef --version '10.*'
 }
 Invoke-Checked dotnet tool restore
 
 Write-Host '3/4 Creating the initial migration if missing...'
-if (-not (Test-Path 'src/Bank.Infrastructure/Persistence/Migrations')) {
-    Invoke-Checked dotnet ef migrations add InitialCreate --project src/Bank.Infrastructure --output-dir Persistence/Migrations
+if (-not (Test-Path 'src/Bank.Api/Data/Migrations')) {
+    Invoke-Checked dotnet ef migrations add InitialCreate --project src/Bank.Api --output-dir Data/Migrations
 }
 
 Write-Host '4/4 Applying migrations...'
-Invoke-Checked dotnet ef database update --project src/Bank.Infrastructure
+if ($Reset) { Invoke-Checked dotnet ef database drop --force --project src/Bank.Api }
+Invoke-Checked dotnet ef database update --project src/Bank.Api
 
 Write-Host 'Tables and seeded equity account:'
 docker exec bank-sql /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P 'Local_Dev_Passw0rd!' -C -d Bank -W `
