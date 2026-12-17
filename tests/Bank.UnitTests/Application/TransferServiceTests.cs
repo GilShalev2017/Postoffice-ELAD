@@ -53,7 +53,7 @@ public class TransferServiceTests
         Assert.Equal(TransferStatus.Rejected, transfer.Status);
         Assert.Equal(RejectionCode.InsufficientFunds, transfer.RejectionCode);
         Assert.Equal(1_000m, source.Balance);
-        Assert.Empty(_store.Ledger.Where(e => e.TransferId == transfer.Id));
+        Assert.DoesNotContain(_store.Ledger, e => e.TransferId == transfer.Id);
     }
 
     [Fact]

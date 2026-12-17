@@ -1,6 +1,9 @@
 <Project>
   <!-- Shared settings for every project in the solution. -->
   <PropertyGroup>
+    <!-- One target framework for every project, whatever SDK created it.
+         net10.0 is the current LTS release; SDK 11 builds it fine. -->
+    <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
