@@ -24,6 +24,11 @@ $subscriptionId = Invoke-Checked az account show --query id -o tsv
 $tenantId = Invoke-Checked az account show --query tenantId -o tsv
 Write-Host "Subscription $subscriptionId, tenant $tenantId"
 
+Write-Host '0/4 Enabling the Azure services this app uses (one time per subscription)'
+foreach ($ns in 'Microsoft.Web', 'Microsoft.Sql', 'Microsoft.OperationalInsights', 'Microsoft.Insights', 'Microsoft.KeyVault') {
+    Invoke-Checked az provider register --namespace $ns --wait --output none
+}
+
 Write-Host '1/4 Resource group'
 Invoke-Checked az group create --name $ResourceGroup --location $Location --output none
 $rgId = Invoke-Checked az group show --name $ResourceGroup --query id -o tsv

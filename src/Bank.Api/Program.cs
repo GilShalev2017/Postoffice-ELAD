@@ -96,10 +96,18 @@ builder.Services.Configure<ForwardedHeadersOptions>(o =>
 var app = builder.Build();
 
 // In Azure the API applies pending migrations at startup (single instance; see docs/DEPLOY.md).
+// A database problem must not crash the process: log it, keep running, and let /health report it.
 if (app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
 {
-    using var scope = app.Services.CreateScope();
-    scope.ServiceProvider.GetRequiredService<BankDbContext>().Database.Migrate();
+    try
+    {
+        using var scope = app.Services.CreateScope();
+        scope.ServiceProvider.GetRequiredService<BankDbContext>().Database.Migrate();
+    }
+    catch (Exception ex)
+    {
+        app.Logger.LogCritical(ex, "Database migration at startup failed");
+    }
 }
 
 app.UseForwardedHeaders();

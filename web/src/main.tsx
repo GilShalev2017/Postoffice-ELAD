@@ -35,4 +35,10 @@ async function start() {
   );
 }
 
-void start();
+start().catch((error: unknown) => {
+  // Without this, a configuration problem (e.g. missing web/.env.local) leaves a blank page.
+  console.error(error);
+  document.getElementById("root")!.innerHTML =
+    '<p style="padding:2rem;font-family:sans-serif;color:#b91c1c">The app could not start. ' +
+    "Check that web/.env.local has the Entra settings (see .env.example), then restart npm run dev.</p>";
+});

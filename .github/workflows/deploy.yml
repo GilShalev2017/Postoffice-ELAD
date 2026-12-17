@@ -70,7 +70,7 @@ jobs:
       - name: Smoke test /health (the API migrates the database on startup)
         run: |
           for i in $(seq 1 30); do
-            if curl -fsS "${{ needs.infra.outputs.apiUrl }}/health"; then echo; echo "API healthy"; exit 0; fi
+            if curl -fsS --max-time 10 "${{ needs.infra.outputs.apiUrl }}/health"; then echo; echo "API healthy"; exit 0; fi
             sleep 10
           done
           echo "API did not become healthy"; exit 1
