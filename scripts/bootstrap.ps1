@@ -15,14 +15,17 @@ function New-ProjectIfMissing($template, $name, $dir) {
     }
 }
 
-New-ProjectIfMissing 'classlib' 'Bank.Domain'    'src/Bank.Domain'
-New-ProjectIfMissing 'xunit'    'Bank.UnitTests' 'tests/Bank.UnitTests'
+New-ProjectIfMissing 'classlib' 'Bank.Domain'      'src/Bank.Domain'
+New-ProjectIfMissing 'classlib' 'Bank.Application' 'src/Bank.Application'
+New-ProjectIfMissing 'xunit'    'Bank.UnitTests'   'tests/Bank.UnitTests'
 
 # Remove template placeholder files.
-Remove-Item 'src/Bank.Domain/Class1.cs', 'tests/Bank.UnitTests/UnitTest1.cs' -ErrorAction SilentlyContinue
+Remove-Item 'src/Bank.Domain/Class1.cs', 'src/Bank.Application/Class1.cs', 'tests/Bank.UnitTests/UnitTest1.cs' -ErrorAction SilentlyContinue
 
-dotnet add tests/Bank.UnitTests/Bank.UnitTests.csproj reference src/Bank.Domain/Bank.Domain.csproj
-dotnet sln $sln add src/Bank.Domain/Bank.Domain.csproj tests/Bank.UnitTests/Bank.UnitTests.csproj
+# Dependencies point inward: Application -> Domain; tests -> both.
+dotnet add src/Bank.Application/Bank.Application.csproj reference src/Bank.Domain/Bank.Domain.csproj
+dotnet add tests/Bank.UnitTests/Bank.UnitTests.csproj reference src/Bank.Domain/Bank.Domain.csproj src/Bank.Application/Bank.Application.csproj
+dotnet sln $sln add src/Bank.Domain/Bank.Domain.csproj src/Bank.Application/Bank.Application.csproj tests/Bank.UnitTests/Bank.UnitTests.csproj
 
 dotnet build $sln
 dotnet test $sln --no-build
