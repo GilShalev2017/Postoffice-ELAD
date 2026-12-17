@@ -33,7 +33,14 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJw
         o.Authority = authority;
     }
 
-    o.Audience = config["Auth:Audience"];
+    // Entra v2 access tokens carry the API's client id as audience; accept the api:// form too.
+    var audience = config["Auth:Audience"];
+    o.Audience = audience;
+    if (!string.IsNullOrWhiteSpace(audience))
+    {
+        o.TokenValidationParameters.ValidAudiences = [audience, $"api://{audience}"];
+    }
+
     o.MapInboundClaims = false; // keep short claim names such as "oid" and "scp"
     o.TokenValidationParameters.NameClaimType = "name";
 });
@@ -87,6 +94,13 @@ builder.Services.Configure<ForwardedHeadersOptions>(o =>
 
 // ---- Pipeline ------------------------------------------------------------------------------
 var app = builder.Build();
+
+// In Azure the API applies pending migrations at startup (single instance; see docs/DEPLOY.md).
+if (app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
+{
+    using var scope = app.Services.CreateScope();
+    scope.ServiceProvider.GetRequiredService<BankDbContext>().Database.Migrate();
+}
 
 app.UseForwardedHeaders();
 app.UseExceptionHandler();

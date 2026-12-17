@@ -1,0 +1,112 @@
+name: deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  id-token: write # OIDC login to Azure: no stored Azure password
+  contents: read
+
+concurrency:
+  group: deploy-main
+  cancel-in-progress: false
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  infra:
+    needs: ci
+    runs-on: ubuntu-latest
+    outputs:
+      apiName: ${{ steps.deploy.outputs.apiName }}
+      apiUrl: ${{ steps.deploy.outputs.apiUrl }}
+      webName: ${{ steps.deploy.outputs.webName }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      - name: Deploy Bicep
+        id: deploy
+        run: |
+          out=$(az deployment group create \
+            --resource-group "${{ vars.AZURE_RESOURCE_GROUP }}" \
+            --template-file infra/main.bicep \
+            --parameters namePrefix="${{ vars.NAME_PREFIX }}" \
+                         sqlAdminPassword="${{ secrets.SQL_ADMIN_PASSWORD }}" \
+                         entraApiAuthority="${{ vars.ENTRA_API_AUTHORITY }}" \
+                         entraApiClientId="${{ vars.ENTRA_API_CLIENT_ID }}" \
+            --query properties.outputs -o json)
+          echo "apiName=$(echo "$out" | jq -r .apiName.value)" >> "$GITHUB_OUTPUT"
+          echo "apiUrl=$(echo "$out" | jq -r .apiUrl.value)" >> "$GITHUB_OUTPUT"
+          echo "webName=$(echo "$out" | jq -r .webName.value)" >> "$GITHUB_OUTPUT"
+          echo "Web URL: $(echo "$out" | jq -r .webUrl.value)" >> "$GITHUB_STEP_SUMMARY"
+
+  api:
+    needs: infra
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - run: dotnet publish src/Bank.Api/Bank.Api.csproj -c Release -o publish
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      - uses: azure/webapps-deploy@v3
+        with:
+          app-name: ${{ needs.infra.outputs.apiName }}
+          package: publish
+      - name: Smoke test /health (the API migrates the database on startup)
+        run: |
+          for i in $(seq 1 30); do
+            if curl -fsS "${{ needs.infra.outputs.apiUrl }}/health"; then echo; echo "API healthy"; exit 0; fi
+            sleep 10
+          done
+          echo "API did not become healthy"; exit 1
+
+  web:
+    needs: infra
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+        working-directory: web
+      - run: npm run build
+        working-directory: web
+        env:
+          VITE_API_BASE_URL: ${{ needs.infra.outputs.apiUrl }}
+          VITE_ENTRA_AUTHORITY: ${{ vars.ENTRA_SPA_AUTHORITY }}
+          VITE_ENTRA_CLIENT_ID: ${{ vars.ENTRA_SPA_CLIENT_ID }}
+          VITE_API_SCOPE: api://${{ vars.ENTRA_API_CLIENT_ID }}/access_as_user
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      - name: Get Static Web App deployment token
+        id: swa
+        run: |
+          token=$(az staticwebapp secrets list -n "${{ needs.infra.outputs.webName }}" -g "${{ vars.AZURE_RESOURCE_GROUP }}" --query properties.apiKey -o tsv)
+          echo "::add-mask::$token"
+          echo "token=$token" >> "$GITHUB_OUTPUT"
+      - uses: Azure/static-web-apps-deploy@v1
+        with:
+          azure_static_web_apps_api_token: ${{ steps.swa.outputs.token }}
+          action: upload
+          app_location: web/dist
+          skip_app_build: true
+          skip_api_build: true
