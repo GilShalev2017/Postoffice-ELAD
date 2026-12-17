@@ -34,7 +34,8 @@ Remove-Item 'src/Bank.Domain/Class1.cs', 'src/Bank.Application/Class1.cs', 'test
 # Dependencies point inward: Application -> Domain; tests -> both.
 Invoke-Dotnet add src/Bank.Application/Bank.Application.csproj reference src/Bank.Domain/Bank.Domain.csproj
 Invoke-Dotnet add tests/Bank.UnitTests/Bank.UnitTests.csproj reference src/Bank.Domain/Bank.Domain.csproj src/Bank.Application/Bank.Application.csproj
-dotnet sln $sln add src/Bank.Domain/Bank.Domain.csproj src/Bank.Application/Bank.Application.csproj src/Bank.Infrastructure/Bank.Infrastructure.csproj tests/Bank.UnitTests/Bank.UnitTests.csproj
+dotnet sln $sln add src/Bank.Domain/Bank.Domain.csproj src/Bank.Application/Bank.Application.csproj src/Bank.Infrastructure/Bank.Infrastructure.csproj src/Bank.Api/Bank.Api.csproj tests/Bank.UnitTests/Bank.UnitTests.csproj tests/Bank.IntegrationTests/Bank.IntegrationTests.csproj
 
 Invoke-Dotnet build $sln
-Invoke-Dotnet test $sln --no-build
+# Unit tests only here; integration tests need SQL Server (scripts/test-all.ps1).
+Invoke-Dotnet test tests/Bank.UnitTests/Bank.UnitTests.csproj --no-build
