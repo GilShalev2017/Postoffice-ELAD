@@ -87,11 +87,19 @@ jobs:
           cache-dependency-path: web/package-lock.json
       - run: npm ci
         working-directory: web
+      # The SPA authority is the API authority without the "v2.0" suffix:
+      # https://<sub>.ciamlogin.com/<tenant-id>/  (one source of truth, cannot drift).
+      - name: Derive the SPA sign-in authority
+        id: auth
+        run: |
+          api="${{ vars.ENTRA_API_AUTHORITY }}"
+          echo "authority=${api%v2.0}" >> "$GITHUB_OUTPUT"
+          echo "SPA authority: ${api%v2.0}"
       - run: npm run build
         working-directory: web
         env:
           VITE_API_BASE_URL: ${{ needs.infra.outputs.apiUrl }}
-          VITE_ENTRA_AUTHORITY: ${{ vars.ENTRA_SPA_AUTHORITY }}
+          VITE_ENTRA_AUTHORITY: ${{ steps.auth.outputs.authority }}
           VITE_ENTRA_CLIENT_ID: ${{ vars.ENTRA_SPA_CLIENT_ID }}
           VITE_API_SCOPE: api://${{ vars.ENTRA_API_CLIENT_ID }}/access_as_user
       - uses: azure/login@v2
