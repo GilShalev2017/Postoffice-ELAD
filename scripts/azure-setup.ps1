@@ -79,7 +79,7 @@ $variables = @{
     AZURE_RESOURCE_GROUP = $ResourceGroup
     NAME_PREFIX          = $NamePrefix
     ENTRA_API_AUTHORITY  = "https://$EntraTenantSubdomain.ciamlogin.com/$EntraTenantId/v2.0"
-    ENTRA_SPA_AUTHORITY  = "https://$EntraTenantSubdomain.ciamlogin.com/"
+    ENTRA_SPA_AUTHORITY  = "https://$EntraTenantSubdomain.ciamlogin.com/$EntraTenantId/"
     ENTRA_SPA_CLIENT_ID  = $EntraSpaClientId
     ENTRA_API_CLIENT_ID  = $EntraApiClientId
 }
